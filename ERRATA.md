@@ -22,6 +22,7 @@ Do not put fork-only fixes on `fix/compound-check-asset-paths`. That branch is t
 |---|---|---|---|---|---|
 | 1 | Compound check gates point at `.gc/scripts/checks`, which nothing creates, so every gate fails to launch | `b7318e5` | [#675](https://github.com/gastownhall/gascity-packs/issues/675) | [#676](https://github.com/gastownhall/gascity-packs/pull/676) (open) | `compound-engineering/formulas/*`, `compound-engineering/assets/workflows/**`, two `tests/` files |
 | 2 | The implementation-review gate uses the Bash 4 expansion `${known,,}`, which fails on macOS Bash 3.2 | `531a4e9` | [#521](https://github.com/gastownhall/gascity-packs/issues/521) | [#445](https://github.com/gastownhall/gascity-packs/pull/445) (open) | `gascity/assets/scripts/checks/implementation-review-approved.sh` |
+| 3 | A conditional code-review gate that skips its reviewer cannot close it, so the gate fails and the round loses synthesis and the fix step | `0aef14e` | [#686](https://github.com/gastownhall/gascity-packs/issues/686) | none yet | `compound-engineering/assets/workflows/compound-code-review/{target}.conditional-review-gate.md`, `compound-engineering/agents/ce-code-review-selector/prompt.template.md` |
 
 ### 1. Check gates resolve from the gascity pack's assets
 
@@ -34,6 +35,12 @@ Do not put fork-only fixes on `fix/compound-check-asset-paths`. That branch is t
 - **Symptom:** on macOS `/bin/bash` (3.2) the check stops with "bad substitution" for every verdict.
 - **Fix:** downcase the known verdicts with `tr`, as the candidate side already does. This is PR #445's one-file change, unchanged.
 - **Remove when:** upstream merges #445, or another fix that closes #521. [#528](https://github.com/gastownhall/gascity-packs/pull/528) bundles the same fix with unrelated changes. Closed [#667](https://github.com/gastownhall/gascity-packs/pull/667) reports that on Bash 3.2 the gate can exit 0 and approve everything; check that the upstream fix covers that too.
+
+### 3. A skipped conditional reviewer is force-closed
+
+- **Symptom:** when the reviewer manifest skips a conditional lane, the gate's close of the paired reviewer is refused: "cannot close blocked issue ... (use --force to override)". graph.v2 blocks the reviewer on the gate's scope check, which closes only after the gate does. The gate fails, and synthesis and the fix step are skipped for that round.
+- **Fix:** the gate closes the paired reviewer with `gc bd close --force` and `gc.outcome=skipped`, then closes itself as before. This is how gc closes scope members that will never run. The reviewer is never routed to a reviewer session, and synthesis still reads the no-op lane artifact.
+- **Remove when:** upstream merges a fix for #686. If that fix works differently, for example a graph-level skip in gascity, check that skipped lanes still leave a no-op artifact for synthesis. Related gascity work on when a scope check completes: [gascity#9609](https://github.com/gastownhall/gascity/issues/9609) and [PR #9612](https://github.com/gastownhall/gascity/pull/9612).
 
 ## Workaround kept outside this fork
 
