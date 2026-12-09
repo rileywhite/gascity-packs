@@ -8,11 +8,11 @@ This fork carries fixes that [riley-gc-packs](https://github.com/rileywhite/rile
 
 | | |
 |---|---|
-| Branch that riley-gc-packs imports | `compound-check-asset-paths` |
+| Branch that riley-gc-packs imports | `fork-fixes` |
 | Based on | upstream `main` at `0f07496` (2026-11-13) |
 | Fork commits | one per fix, listed below |
 
-The branch name comes from the first fix. It stays the same as fixes are added, because the riley-gc-packs import URLs name it.
+Until 2026-12-09 the branch was called `compound-check-asset-paths`, after the first fix. riley-gc-packs 0.15.0 to 0.17.0 still name that branch in their import URLs. They keep working, because gc clones the whole repository and checks out the pinned commit; it does not use the branch name. Those pinned commits must stay reachable from a branch or tag (see "How to remove a fix").
 
 Do not put fork-only fixes on `fix/compound-check-asset-paths`. That branch is the head of upstream PR #676 and must hold only that fix.
 
@@ -23,6 +23,7 @@ Do not put fork-only fixes on `fix/compound-check-asset-paths`. That branch is t
 | 1 | Compound check gates point at `.gc/scripts/checks`, which nothing creates, so every gate fails to launch | `b7318e5` | [#675](https://github.com/gastownhall/gascity-packs/issues/675) | [#676](https://github.com/gastownhall/gascity-packs/pull/676) (open) | `compound-engineering/formulas/*`, `compound-engineering/assets/workflows/**`, two `tests/` files |
 | 2 | The implementation-review gate uses the Bash 4 expansion `${known,,}`, which fails on macOS Bash 3.2 | `531a4e9` | [#521](https://github.com/gastownhall/gascity-packs/issues/521) | [#445](https://github.com/gastownhall/gascity-packs/pull/445) (open) | `gascity/assets/scripts/checks/implementation-review-approved.sh` |
 | 3 | A conditional code-review gate that skips its reviewer cannot close it, so the gate fails and the round loses synthesis and the fix step | `0aef14e` | [#686](https://github.com/gastownhall/gascity-packs/issues/686) | none yet | `compound-engineering/assets/workflows/compound-code-review/{target}.conditional-review-gate.md`, `compound-engineering/agents/ce-code-review-selector/prompt.template.md` |
+| 4 | Code-review rounds after a fix reuse the round-1 context and reviewer selection, so reviewers can assess a stale commit | `4810167` | [#687](https://github.com/gastownhall/gascity-packs/issues/687) | none yet | `compound-engineering/formulas/compound-code-review.formula.toml`, 22 prompts in `compound-engineering/assets/workflows/compound-code-review/` |
 
 ### 1. Check gates resolve from the gascity pack's assets
 
@@ -42,6 +43,12 @@ Do not put fork-only fixes on `fix/compound-check-asset-paths`. That branch is t
 - **Fix:** the gate closes the paired reviewer with `gc bd close --force` and `gc.outcome=skipped`, then closes itself as before. This is how gc closes scope members that will never run. The reviewer is never routed to a reviewer session, and synthesis still reads the no-op lane artifact.
 - **Remove when:** upstream merges a fix for #686. If that fix works differently, for example a graph-level skip in gascity, check that skipped lanes still leave a no-op artifact for synthesis. Related gascity work on when a scope check completes: [gascity#9609](https://github.com/gastownhall/gascity/issues/9609) and [PR #9612](https://github.com/gastownhall/gascity/pull/9612).
 
+### 4. Each code-review round prepares its own context
+
+- **Symptom:** `compound-code-review` wrote its review context and chose its conditional reviewers once, before the review loop. After a fix commit, later rounds still read a context naming the old commit, so reviewers could assess different code. A reviewer that the fix made relevant, such as data migration, stayed skipped.
+- **Fix:** setup and reviewer selection are now the first two steps of every loop round. Setup pins the worktree's `HEAD` as the round's commit (`Head` in the context, `gc.build.code_review_head` on the workflow root). Each lane reviews that commit and records it (`reviewed_head:` in its artifact, `code_review.reviewed_head` on its bead). Synthesis does not approve unless every selected lane names the pinned commit. The fix step commits its changes. Each later round adds a setup session and a selector session.
+- **Remove when:** upstream fixes #687. If that fix keeps setup outside the loop, for example by having the fix step rewrite the context, check that reviewer selection is also redone each round. Related: [#517](https://github.com/gastownhall/gascity-packs/issues/517) (one commit for review, fixes and publication across the build workflows) and [PR #188](https://github.com/gastownhall/gascity-packs/pull/188) (stop the loop repeating on unchanged code). `gascity`'s `build-basic-review` has the same structure but was left alone: its fix step closes the review itself, so it rarely runs a second round.
+
 ## Workaround kept outside this fork
 
 | Problem | Upstream issue | Where the workaround lives |
@@ -53,9 +60,10 @@ This one needs no fork change: an appended prompt fragment covers it. #685 was c
 ## How to remove a fix
 
 1. Confirm the upstream fix is on upstream `main`.
-2. Rebase `compound-check-asset-paths` onto the new upstream `main`, dropping the fork commit for that fix. Run the fix's tests.
-3. Delete the fix's row and section here.
-4. Push the branch, then move all three riley-gc-packs pins to the new sha together: `gc` and `roles` in the gc pack, `compound-engineering` in the compound-engineering pack.
+2. Tag the current head before rewriting the branch, for example `git tag pinned/<short sha> && git push origin pinned/<short sha>`. Released riley-gc-packs versions pin that commit, and the tag keeps it fetchable.
+3. Rebase `fork-fixes` onto the new upstream `main`, dropping the fork commit for that fix. Run the fix's tests.
+4. Delete the fix's row and section here.
+5. Push the branch, then move all three riley-gc-packs pins to the new sha together: `gc` and `roles` in the gc pack, `compound-engineering` in the compound-engineering pack.
 
 ## How to retire the fork
 
