@@ -64,6 +64,20 @@ trace:
 The Markdown coverage table must have `ID` and `Status` columns, and its rows
 must exactly match `trace.coverage`.
 
+Every id you list under `trace.upstream[].ids` needs a row in `trace.coverage`;
+the validator rejects the report otherwise ("coverage must account for every
+upstream ID"). List ids only for findings and review lanes. Inputs that hold
+no findings, such as the review context, the reviewer selection and earlier
+rounds' fix summaries, go in `trace.upstream` with a path and hash but no
+`ids`.
+
+Before closing, from `$GC_RIG_ROOT`, run the validator on the report and fix
+every error it reports. The validator is `validate_build_artifact.py` in the
+parent directory of the `build-artifact-valid.sh` script that Gas City
+recorded as `gc.check_path` on this workflow's artifact-validation loop
+control beads (`gc.kind=ralph`); call that path `<validator>`:
+`python3 "<validator>" --schema gc.build.review.v1 --path "<review report path>"`.
+
 Close with `gc.outcome=pass`,
 `code_review.review_verdict=approve|iterate`, and
 `code_review.review_report_path=<synthesized report path>`. Do not set
