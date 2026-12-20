@@ -16,7 +16,9 @@ commit, so uncommitted edits are a failed implementation, not a pass. Write an
 implementation summary to `{{artifact_root}}/task-<source-anchor-id>-summary.md`
 after resolving the source anchor. Record the summary path, focused commit
 hash, changed files, and verification result on this implement step and on the
-source anchor before closing this step.
+source anchor before closing this step. Also record the summary's absolute path
+on the workflow root bead (`gc.root_bead_id` on this step) as
+`gc.implementation.summary_path`: the artifact check below reads it only there.
 
 Close with `gc.outcome=pass` only after the work is implemented, verified, and
 committed.

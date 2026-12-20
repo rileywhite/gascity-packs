@@ -6,7 +6,10 @@ set, apply the smallest implementation changes for this item, run focused
 verification, write an item summary to
 `{{artifact_root}}/task-<source-anchor-id>-summary.md`, and close only the
 source anchor on success. Record the summary path, changed files, and
-verification result on the source anchor before closing it.
+verification result on the source anchor before closing it. Also record the
+summary's absolute path on the workflow root bead (`gc.root_bead_id` on this
+step) as `gc.implementation.summary_path`: the artifact check below reads it
+only there.
 
 Do not invoke provider-native subagents. This Gas City lane is the work
 delegation mechanism for ce-work.
