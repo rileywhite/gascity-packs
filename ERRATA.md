@@ -1,6 +1,6 @@
 # Errata: why this fork exists
 
-This fork carries fixes that [riley-gc-packs](https://github.com/rileywhite/riley-gc-packs) needs before upstream [gastownhall/gascity-packs](https://github.com/gastownhall/gascity-packs) merges them. Each fix below names the upstream issue and pull request to watch.
+This fork carries fixes that [riley-gc-packs](https://github.com/rileywhite/riley-gc-packs) needs before upstream [gastownhall/gascity-packs](https://github.com/gastownhall/gascity-packs) merges them. Each fix below names the upstream issue to watch, and the upstream pull request where there is one. Fixes 5 and 6 have no upstream pull request on purpose: the bugs are filed upstream, but only fixed here.
 
 **Goal:** drop each fix as upstream resolves it, then delete the fork.
 
@@ -24,6 +24,8 @@ Do not put fork-only fixes on `fix/compound-check-asset-paths`. That branch is t
 | 2 | The implementation-review gate uses the Bash 4 expansion `${known,,}`, which fails on macOS Bash 3.2 | `531a4e9` | [#521](https://github.com/gastownhall/gascity-packs/issues/521) | [#445](https://github.com/gastownhall/gascity-packs/pull/445) (open) | `gascity/assets/scripts/checks/implementation-review-approved.sh` |
 | 3 | A conditional code-review gate that skips its reviewer cannot close it, so the gate fails and the round loses synthesis and the fix step | `0aef14e` | [#686](https://github.com/gastownhall/gascity-packs/issues/686) | [#689](https://github.com/gastownhall/gascity-packs/pull/689) (open) | `compound-engineering/assets/workflows/compound-code-review/{target}.conditional-review-gate.md`, `compound-engineering/agents/ce-code-review-selector/prompt.template.md` |
 | 4 | Code-review rounds after a fix reuse the round-1 context and reviewer selection, so reviewers can assess a stale commit | `4810167` | [#687](https://github.com/gastownhall/gascity-packs/issues/687) | [#690](https://github.com/gastownhall/gascity-packs/pull/690) (open) | `compound-engineering/formulas/compound-code-review.formula.toml`, 22 prompts in `compound-engineering/assets/workflows/compound-code-review/` |
+| 5 | The code-review synthesizer is never told that coverage must account for every upstream id, so second-round reports fail validation at the finalize step | `883c300` | [#698](https://github.com/gastownhall/gascity-packs/issues/698) | none (fork only) | `compound-engineering/assets/workflows/compound-code-review/{target}.synthesize-code-review.md` |
+| 6 | The implement prompts record the summary path on the step and source anchor, but the artifact check reads only the workflow root | `f781e0a` | [#699](https://github.com/gastownhall/gascity-packs/issues/699) | none (fork only) | `compound-engineering/assets/workflows/compound-work/implement.md`, `compound-engineering/assets/workflows/compound-work-item/implement-item.md` |
 
 ### 1. Check gates resolve from the gascity pack's assets
 
@@ -51,6 +53,20 @@ Do not put fork-only fixes on `fix/compound-check-asset-paths`. That branch is t
 - **Known gap:** setup pins the `HEAD` of one implementation worktree. With the `separate` drain policy, each work item gets its own worktree, based on the remote default branch. A build with several work items can therefore have several heads, and one pinned commit covers only one of them. Builds with one work item, the common case, are not affected.
 - **Upstream PR:** [#690](https://github.com/gastownhall/gascity-packs/pull/690) started as this commit. Its reviewed version closes the gap: it pins a head for every implementation worktree, lists changed files across all of them, and does not approve a round with uncommitted changes.
 - **Remove when:** upstream merges #690, or another fix for #687. If that fix keeps setup outside the loop, for example by having the fix step rewrite the context, check that reviewer selection is also redone each round. Related: [#517](https://github.com/gastownhall/gascity-packs/issues/517) (one commit for review, fixes and publication across the build workflows) and [PR #188](https://github.com/gastownhall/gascity-packs/pull/188) (stop the loop repeating on unchanged code). `gascity`'s `build-basic-review` has the same structure but was left alone: its fix step closes the review itself, so it rarely runs a second round.
+
+### 5. The code-review synthesizer covers every upstream id
+
+- **Symptom:** the finalize step of `compound-code-review` fails its artifact check with "coverage must account for every upstream ID, missing: [...]", usually after a second review round. The report lists ids such as `context`, `reviewer-selection` and `apply-summary-iteration-1` under `trace.upstream` but not in `trace.coverage`. Nothing validates the report before the finalize step.
+- **Fix:** the synthesizer prompt states the validator's rule (every id under `trace.upstream[].ids` needs a coverage row), says inputs holding no findings take no `ids`, and has the synthesizer run the validator on the report before closing.
+- **Upstream PR:** none. The bug is filed as #698; this fork carries the fix alone.
+- **Remove when:** upstream fixes #698. If that fix adds a check to the synthesize step instead of, or as well as, the prompt rule, drop this commit.
+
+### 6. The implement steps record the summary path on the workflow root
+
+- **Symptom:** the `implement` step of `compound-work`, or `implement-item` of `compound-work-item`, fails its `build-artifact-valid.sh` check with "no artifact path recorded on workflow root". The prompts said to record the summary path on the step and the source anchor; the check reads it only on the workflow root.
+- **Fix:** both prompts also record the summary's absolute path on the workflow root (`gc.root_bead_id` on the step) as `gc.implementation.summary_path`, as the base `do-work` prompts already do.
+- **Upstream PR:** none. The bug is filed as #699; this fork carries the fix alone. `gstack` and `superpowers` may have the same gap; riley-gc-packs does not use them, so they are left alone.
+- **Remove when:** upstream fixes #699, or changes the check to read the step as well.
 
 ## Workaround kept outside this fork
 
